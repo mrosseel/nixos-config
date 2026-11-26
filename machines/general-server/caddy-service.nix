@@ -18,6 +18,11 @@ let
 in
 {
  imports = [ ./thailand-planner.nix ./thailand-drive-export.nix ./nomic.nix ];
+  # A changed Caddy unit restarts at the end of a switch. The default stops it
+  # at the start and starts it at the end, so every site was down for the
+  # whole switch (2 min 19 s on 2026-11-26).
+  systemd.services.caddy.stopIfChanged = false;
+
  services.caddy = {
     enable = true;
     # Secrets for the Caddyfile, kept out of the Nix store. Caddy will not
