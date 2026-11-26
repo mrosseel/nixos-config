@@ -882,11 +882,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1795699075,
-        "narHash": "sha256-dp+M1Ds2UghmZBy3jCLd+h3V31E7A9whLCtNeRwhvoc=",
+        "lastModified": 1795700589,
+        "narHash": "sha256-Lf8tta/6TNzv6UsfHDO6KLyr0/ejCCv20P0t3iI1YaU=",
         "owner": "mrosseel",
         "repo": "nightsky",
-        "rev": "f0e3d3bb544ae4ef7f1a2d249bc7680452005404",
+        "rev": "a0611fe70bfed1678935d85c32b85f98dd3d5298",
         "type": "github"
       },
       "original": {
@@ -1171,11 +1171,11 @@
     },
     "nixpkgs_7": {
       "locked": {
-        "lastModified": 1793540411,
-        "narHash": "sha256-fiPJ88izTVucjeo2EQ3jk4aWmLg03I1D4vxnX2QjEgE=",
+        "lastModified": 1795234589,
+        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
         "type": "github"
       },
       "original": {

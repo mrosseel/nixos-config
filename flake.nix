@@ -398,7 +398,6 @@
         ./machines/general-server/hardware-configuration.nix
         ./machines/general-server/caddy-service.nix
         ./machines/general-server/auto-update.nix
-        ./machines/general-server/security-pins.nix
         ./machines/general-server/systemd.nix
         ./machines/general-server/backup-vault.nix
         ./machines/general-server/monitoring.nix

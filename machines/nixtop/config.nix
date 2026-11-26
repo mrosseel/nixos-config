@@ -457,7 +457,7 @@ in
     slurp
     ventoy
     popsicle
-    gscan2pdf
+    scantpaper   # the successor of gscan2pdf
     wayvnc
     pulseaudio   # for pactl (hyprwhspr needs this)
     wtype        # for text input with Dvorak support (hyprwhspr needs this)
