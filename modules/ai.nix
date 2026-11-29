@@ -214,6 +214,8 @@ in
     # the CLI. See packages/grok-bot.nix for where the .deb comes from.
     (pkgs.callPackage ../packages/grok-bot.nix { })
     # pkgs.gemini-cli  # Disabled due to CVE-2024-23342 in ecdsa dependency
+    # Google AI Pro reaches its quota through Antigravity CLI (agy).
+    pkgs.antigravity-cli
     pkgs.ollama
     pkgs.opencode
     # GPU VRAM management tools

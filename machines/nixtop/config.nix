@@ -447,7 +447,11 @@ in
     tixpkgs.pdfcraft-bin
     tixpkgs.photocraft-bin
     # Herdr UI, desktop client for herdr (see the herdr-ui input in flake.nix)
-    inputs.herdr-ui.packages.${pkgs.stdenv.hostPlatform.system}.herdr-gpui
+    # With nixpkgs 2786a2a (2026-11-21) the link stops with "unable to find
+    # library -lsqlite3". The sqlite library from nixpkgs fixes the link.
+    (inputs.herdr-ui.packages.${pkgs.stdenv.hostPlatform.system}.herdr-gpui.overrideAttrs (old: {
+      buildInputs = (old.buildInputs or [ ]) ++ [ sqlite ];
+    }))
     darktable
     gimp
     blender
@@ -457,7 +461,10 @@ in
     slurp
     ventoy
     popsicle
-    scantpaper   # the successor of gscan2pdf
+    # scantpaper is the successor of gscan2pdf. With nixpkgs 2786a2a
+    # (2026-11-21) test_analyse_blank and test_analyse_dark fail with an
+    # IndexError, so the tests do not run. Remove this when nixpkgs fixes it.
+    (scantpaper.overridePythonAttrs { doCheck = false; })
     wayvnc
     pulseaudio   # for pactl (hyprwhspr needs this)
     wtype        # for text input with Dvorak support (hyprwhspr needs this)

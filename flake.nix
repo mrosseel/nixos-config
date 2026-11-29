@@ -460,7 +460,19 @@
         ./modules/dropbox.nix
         ./modules/automatic-nix-gc.nix
         { services.automatic-nix-gc.enable = true; }
-        { nixpkgs.overlays = [ inputs.grower.overlays.default ]; }
+        {
+          nixpkgs.overlays = [
+            inputs.grower.overlays.default
+            # With nixpkgs 2786a2a (2026-11-21) the link of grower stops with
+            # "cannot find -lsqlite3". The sqlite library from nixpkgs fixes the
+            # link. Move this to the grower repo.
+            (final: prev: {
+              grower = prev.grower.overrideAttrs (old: {
+                buildInputs = (old.buildInputs or [ ]) ++ [ final.sqlite ];
+              });
+            })
+          ];
+        }
         inputs.grower.nixosModules.default
         {
           services.grower = {
