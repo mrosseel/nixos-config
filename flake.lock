@@ -882,11 +882,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1795700589,
-        "narHash": "sha256-Lf8tta/6TNzv6UsfHDO6KLyr0/ejCCv20P0t3iI1YaU=",
+        "lastModified": 1796121232,
+        "narHash": "sha256-+ggCKm4EUT+8uBU78sp22ln+wPKHcrodIpceaaPaVVM=",
         "owner": "mrosseel",
         "repo": "nightsky",
-        "rev": "a0611fe70bfed1678935d85c32b85f98dd3d5298",
+        "rev": "0903e23ffbb78749b266d41bd16bbffd1fb36f23",
         "type": "github"
       },
       "original": {
