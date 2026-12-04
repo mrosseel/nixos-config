@@ -89,6 +89,7 @@ in
     systemPackages = with pkgs; [
       coreutils
       ghostty-terminfo
+      openssh  # 10.x for post-quantum keys; macOS ships 9.9
       # xquartz
       # trezor-agent  # Broken: trezor 0.13.10 requires click<8.2, nixpkgs has 8.2.1
     ];
