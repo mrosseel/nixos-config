@@ -523,7 +523,8 @@ in
     };
     # PiFinder builds: a static page that reads the update manifest
     # and the GitHub API in the browser. rsync'd from the workstation
-    # (~/dev/amateur_astro/builds.pifinder.eu/deploy.sh).
+    # (~/dev/amateur_astro/builds.pifinder.eu/deploy.sh). The PR data in
+    # data/prs.json comes from a timer (pifinder-prs.nix).
     # pifinder.eu has no wildcard DNS record, so builds.miker.be (wildcard)
     # serves the same page until builds.pifinder.eu has its own record.
     virtualHosts."builds.pifinder.eu" = {

@@ -403,6 +403,7 @@
         ./machines/general-server/monitoring.nix
         ./machines/general-server/asterisms-votes.nix
         ./machines/general-server/spain2026-weather.nix
+        ./machines/general-server/pifinder-prs.nix
         ./machines/general-server/phpfpm-joeri.nix
         ./machines/general-server/1901.nix
         inputs.nightsky.nixosModules.default
