@@ -39,7 +39,7 @@ in {
         "HOME=/var/lib/pifinder-prs"
       ];
       TimeoutStartSec = "10m";
-      # The server has little free memory. A run needs about 50 MB.
+      # The server has little free memory. A run needs about 100 MB.
       MemoryMax = "300M";
       Nice = 10;
       PrivateTmp = true;
