@@ -228,10 +228,10 @@ in {
         trap 'printf "\e[?5l"' EXIT  # Restore on exit
       fi
 
-      # Fix fzf keybindings after zsh-vi-mode loads
+      # Fix Ctrl-R binding after zsh-vi-mode loads
       function zvm_after_init() {
-        # Re-bind fzf keybindings that zsh-vi-mode overrides
-        bindkey '^R' fzf-history-widget
+        # Re-bind atuin search that zsh-vi-mode drops
+        bindkey '^R' atuin-search
       }
       '';
     plugins = [
