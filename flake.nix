@@ -401,6 +401,7 @@
         ./machines/general-server/systemd.nix
         ./machines/general-server/backup-vault.nix
         ./machines/general-server/monitoring.nix
+        ./machines/general-server/memory.nix
         ./machines/general-server/asterisms-votes.nix
         ./machines/general-server/spain2026-weather.nix
         ./machines/general-server/pifinder-prs.nix
