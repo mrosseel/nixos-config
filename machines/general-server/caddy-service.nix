@@ -521,6 +521,28 @@ in
         }
       '';
     };
+    # PiFinder builds: a static page that reads the update manifest
+    # and the GitHub API in the browser. rsync'd from the workstation
+    # (~/dev/amateur_astro/builds.pifinder.eu/deploy.sh).
+    # pifinder.eu has no wildcard DNS record, so builds.miker.be (wildcard)
+    # serves the same page until builds.pifinder.eu has its own record.
+    virtualHosts."builds.pifinder.eu" = {
+      serverAliases = [ "builds.miker.be" ];
+      extraConfig = ''
+        encode gzip
+        root * /var/www/builds.pifinder.eu
+        file_server
+        header {
+          Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+          X-Content-Type-Options "nosniff"
+          X-Frame-Options "DENY"
+          Referrer-Policy "strict-origin-when-cross-origin"
+          Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+          Cache-Control "no-cache"
+          -Server
+        }
+      '';
+    };
     # Hidden Treasures observing scorecard: a single static page regenerated from
     # a PiFinder observation log and rsync'd from the workstation
     # (~/dev/amateur_astro/hiddentreasures.miker.be/deploy.sh).
@@ -988,6 +1010,8 @@ in
     "d /var/www/files.pifinder.eu/castr 0755 mike users -"
     # Scorecard web root owned by mike so the rsync deploy needs no remote sudo.
     "d /var/www/hiddentreasures.miker.be 0755 mike users -"
+    # PiFinder builds page, same rsync-deploy pattern.
+    "d /var/www/builds.pifinder.eu 0755 mike users -"
     # Eclipse siting guide, same rsync-deploy pattern.
     "d /var/www/spain2026.miker.be 0755 mike users -"
     # Lunar rays predictor, same rsync-deploy pattern (~/dev/LunarRays/deploy.sh).
