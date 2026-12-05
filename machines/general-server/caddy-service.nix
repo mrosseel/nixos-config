@@ -530,14 +530,25 @@ in
       serverAliases = [ "builds.miker.be" ];
       extraConfig = ''
         encode gzip
-        root * /var/www/builds.pifinder.eu
-        file_server
+        # The Raspberry Pi OS images are on CloudFront, which sends no CORS
+        # header, so the page cannot read their size. This route passes a
+        # HEAD request through, so the page reads Content-Length from its own
+        # origin. Only HEAD: it never carries an image.
+        handle_path /img-size/* {
+          @other not method HEAD
+          respond @other 405
+          reverse_proxy https://ddbeeedxfpnp0.cloudfront.net
+        }
+        handle {
+          root * /var/www/builds.pifinder.eu
+          file_server
+        }
         header {
           Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
           X-Content-Type-Options "nosniff"
           X-Frame-Options "DENY"
           Referrer-Policy "strict-origin-when-cross-origin"
-          Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+          Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
           Cache-Control "no-cache"
           -Server
         }
