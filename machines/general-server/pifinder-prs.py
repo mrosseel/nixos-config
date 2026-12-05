@@ -44,6 +44,15 @@ OLDER_MAJOR_TAGS = 3
 MANIFEST_URL = "https://raw.githubusercontent.com/brickbots/PiFinder/nixos-manifest/update-manifest.json"
 API = "https://api.github.com"
 FULL_REFRESH_SECONDS = 24 * 3600
+# The workflow that builds testable PRs and writes them into the manifest.
+BUILD_RUNS = "/repos/brickbots/PiFinder/actions/workflows/nixos-pr-build.yml/runs?per_page=100"
+RUN_STATE = {
+    "success": "passed",
+    "failure": "failed",
+    "startup_failure": "failed",
+    "timed_out": "failed",
+    "cancelled": "cancelled",
+}
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(-beta)?$")
 # Words in a PR description that say that the PR needs another PR.
 DEPEND_RE = re.compile(
@@ -224,6 +233,48 @@ def load_pulls(api, repo):
     else:
         write_json(cache_file, cache)
     return {int(n): pr for n, pr in pulls.items()}
+
+
+def load_runs(api):
+    """The build state of each commit: the newest run that did not skip.
+
+    A run skips when the PR has no build label. A run is cancelled when a
+    newer event of the same PR starts, so an older result of the same commit
+    counts before a cancel.
+    """
+    cache_file = STATE / "runs.json"
+    try:
+        cache = json.loads(cache_file.read_text())
+    except (OSError, ValueError):
+        cache = {"etag": None, "runs": []}
+    try:
+        data, cache["etag"] = api.get(BUILD_RUNS, cache.get("etag"))
+        if data is not None:
+            cache["runs"] = [
+                {k: r.get(k) for k in ("id", "head_sha", "status", "conclusion", "created_at")}
+                for r in data.get("workflow_runs", [])
+            ]
+            write_json(cache_file, cache)
+    except (urllib.error.URLError, OSError, ValueError) as err:
+        api.errors.append(f"build runs: {err}")
+        log(f"API failed for the build runs: {err}. Using the cached runs.")
+
+    by_sha = {}
+    # The API gives the newest run first.
+    for r in cache["runs"]:
+        if r["status"] != "completed":
+            state = "running"
+        else:
+            state = RUN_STATE.get(r["conclusion"])
+        if not state:
+            continue
+        old = by_sha.get(r["head_sha"])
+        if old and old["state"] != "cancelled":
+            continue
+        if old and state == "cancelled":
+            continue
+        by_sha[r["head_sha"]] = {"state": state, "run": r["id"], "at": r["created_at"]}
+    return by_sha
 
 
 def load_manifest():
@@ -434,6 +485,17 @@ def main():
             pr["behind"] = count(f"{head}..{base}")
 
     edges = dependencies(open_prs, all_ref)
+
+    # The build of the newest commit of each brickbots PR, and the commit date.
+    runs = load_runs(api)
+    for pr in open_prs.values():
+        if pr["repo"] != "brickbots/PiFinder":
+            continue
+        if pr["head_sha"] in runs:
+            pr["ci"] = runs[pr["head_sha"]]
+        res = git("log", "-1", "--format=%cI", pr["head_sha"], check=False)
+        if res.returncode == 0:
+            pr["head_at"] = res.stdout.strip()
 
     manifest = load_manifest()
     cols = columns(all_ref, manifest)
