@@ -76,7 +76,6 @@ nixupmac   # macOS update and rebuild
 - Shared nixpkgs configuration with unfree packages allowed
 
 ### Darwin-specific
-- Aerospace window manager
 - Homebrew integration for casks/brews
 - Custom macOS system defaults and preferences
 

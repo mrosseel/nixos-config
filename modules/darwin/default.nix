@@ -73,7 +73,6 @@ in
     #./yabai.nix
     #./sketchybar.nix
     ./flutter.nix
-    ./aerospace.nix
     ../ai-base.nix   # codex CLI (claude-code comes from the native installer here)
   ];
 

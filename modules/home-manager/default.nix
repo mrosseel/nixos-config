@@ -186,6 +186,9 @@ in {
       # pbcopy="xclip -selection clipboard";
       # pbpaste="xclip -selection clipboard -o";
       neofetch="fastfetch";
+      # mosh has its own ssh path built in. That ssh is too old for the
+      # ML-DSA host key options in ~/.ssh/config. Use the ssh from PATH.
+      mosh = "mosh --ssh=ssh";
     } // hyprSessionAliases // (rsyncAliases.${hostname} or {});
     initContent = ''
       # Silence zoxide's "init should be at the end" doctor warning.
@@ -263,6 +266,7 @@ in {
       ls = "eza -a --icons=auto";
       ll = "eza -1 -l -a --icons=auto --group-directories-first";
       neofetch = "fastfetch";
+      mosh = "mosh --ssh=ssh";
       nixsw = "sudo nixos-rebuild switch --flake ~/nixos-config/.#${omarchyOverride}";
       nixswmac = "sudo darwin-rebuild switch --flake ~/nixos-config/.#";
     } // hyprSessionAliases;
