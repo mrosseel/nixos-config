@@ -136,6 +136,13 @@ in
       Restart = "on-failure";
       RestartSec = 5;
 
+      # On 2026-12-05 the server used 2.0 GB here (1.8 GB anonymous) with 6
+      # games, a third of the server memory, without a limit. Above
+      # MemoryHigh the kernel slows the server and moves memory to swap. At
+      # MemoryMax the kernel stops it, and Restart starts it again.
+      MemoryHigh = "2304M";
+      MemoryMax = "2560M";
+
       ProtectSystem = "strict";
       ProtectHome = true;
       ReadWritePaths = [ "${dataDir}/state" ];
