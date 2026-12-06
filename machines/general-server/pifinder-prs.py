@@ -44,6 +44,8 @@ OLDER_MAJOR_TAGS = 3
 MANIFEST_URL = "https://raw.githubusercontent.com/brickbots/PiFinder/nixos-manifest/update-manifest.json"
 API = "https://api.github.com"
 FULL_REFRESH_SECONDS = 24 * 3600
+# The PRs tab shows the description of an open PR up to this length.
+BODY_CHARS = 6000
 # The workflow that builds testable PRs and writes them into the manifest.
 BUILD_RUNS = "/repos/brickbots/PiFinder/actions/workflows/nixos-pr-build.yml/runs?per_page=100"
 RUN_STATE = {
@@ -456,6 +458,58 @@ def placement(cols, merged):
 
 # --- Output ------------------------------------------------------------------
 
+# --- PRs that are already merged by another route --------------------------
+
+# A shorter commit subject, such as "fix" or "wip", proves nothing.
+MIN_SUBJECT = 12
+
+
+def branch_messages(all_ref):
+    """Each line of each commit message on the main branches.
+
+    A squash merge puts the subjects of the PR commits in its message body,
+    often as a "* subject" list.
+    """
+    out = {}
+    for repo, branch in BRANCHES:
+        ref = branch_ref(repo, branch)
+        if ref not in all_ref:
+            continue
+        lines = set()
+        for line in git("log", "--format=%B", ref).stdout.splitlines():
+            line = line.strip().lstrip("*-").strip()
+            if len(line) >= MIN_SUBJECT:
+                lines.add(line)
+        out[(repo, branch)] = lines
+    return out
+
+
+def merged_in(pr, base, head, all_ref, messages):
+    """The main branches that already hold the work of an open PR.
+
+    "commit": the branch holds the head commit. "messages": the branch has
+    the subject of each commit of the PR, after a squash or a cherry-pick.
+    The head branch of the PR itself does not count.
+    """
+    subjects = None
+    if base in all_ref and head in all_ref:
+        subjects = [
+            s.strip() for s in git("log", "--no-merges", "--format=%s", f"{base}..{head}").stdout.splitlines()
+            if len(s.strip()) >= MIN_SUBJECT
+        ]
+    found = []
+    for (repo, branch), lines in messages.items():
+        if (pr.get("head_repo"), pr["head_ref"]) == (repo, branch):
+            continue
+        name = f"{owner(repo)}:{branch}"
+        if git("merge-base", "--is-ancestor", pr["head_sha"], branch_ref(repo, branch),
+               check=False).returncode == 0:
+            found.append({"branch": name, "how": "commit"})
+        elif subjects and all(s in lines for s in subjects):
+            found.append({"branch": name, "how": "messages", "commits": len(subjects)})
+    return found
+
+
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
@@ -477,12 +531,20 @@ def main():
             prs[key(repo, n)] = {"repo": repo, **pr}
 
     open_prs = {k: pr for k, pr in prs.items() if pr["state"] == "open"}
+    messages = branch_messages(all_ref)
     for pr in open_prs.values():
         base = branch_ref(pr["repo"], pr["base"])
         head = pr_ref(pr["repo"], pr["number"])
         if base in all_ref and head in all_ref:
             pr["ahead"] = count(f"{base}..{head}")
             pr["behind"] = count(f"{head}..{base}")
+            # Where the PR branched off its base branch.
+            res = git("merge-base", base, head, check=False)
+            fork = res.stdout.strip()
+            if res.returncode == 0 and fork:
+                pr["fork_sha"] = fork
+                pr["fork_at"] = commit_date(fork)
+        pr["merged_in"] = merged_in(pr, base, head, all_ref, messages)
 
     edges = dependencies(open_prs, all_ref)
 
@@ -518,7 +580,9 @@ def main():
     out_prs = {}
     for k in sorted(keep):
         pr = dict(prs[k])
-        pr.pop("body", None)
+        body = pr.pop("body", None)
+        if pr["state"] == "open" and body:
+            pr["body"] = body[:BODY_CHARS] + ("…" if len(body) > BODY_CHARS else "")
         out_prs[k] = pr
 
     write_json(OUT, {
