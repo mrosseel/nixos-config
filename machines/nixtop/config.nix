@@ -698,12 +698,13 @@ in
   # A daily copy of the Nightsky production database from general-server. It
   # is the only backup until the S3 backup of ADR 0087 runs. The dumps are in
   # /home/mike/backups/nightsky for 30 days. pg_restore --list checks each
-  # dump. A broken dump stays as a .part file.
+  # dump. A broken dump stays as a .part file. The page-comments store goes
+  # next to it as a tar (ADR 0133).
   systemd.services.nightsky-db-pull = {
     description = "Copy a dump of the Nightsky database from general-server";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
-    path = [ pkgs.openssh pkgs.coreutils pkgs.findutils pkgs.postgresql_17 ];
+    path = [ pkgs.openssh pkgs.coreutils pkgs.findutils pkgs.gnutar pkgs.postgresql_17 ];
     serviceConfig = {
       Type = "oneshot";
       User = "mike";
@@ -718,7 +719,12 @@ in
         'sudo -n -u postgres pg_dump --format=custom nightsky' > "$part"
       pg_restore --list "$part" > /dev/null
       mv "$part" "''${part%.part}"
-      find "$dir" -name 'nightsky-*.dump' -mtime +30 -delete
+      part="$dir/comments-$(date +%F).tar.part"
+      ssh -o BatchMode=yes -o ConnectTimeout=30 mike@pifinder.eu \
+        'sudo -n tar -C /var/lib/private -cf - nightsky-comments' > "$part"
+      tar -tf "$part" > /dev/null
+      mv "$part" "''${part%.part}"
+      find "$dir" \( -name 'nightsky-*.dump' -o -name 'comments-*.tar' \) -mtime +30 -delete
     '';
   };
   systemd.timers.nightsky-db-pull = {
@@ -726,6 +732,34 @@ in
     timerConfig = {
       OnCalendar = "*-*-* 04:00:00";
       # nixtop is sometimes off at 04:00. Then the copy runs at the next boot.
+      Persistent = true;
+    };
+  };
+
+  # A copy of the Nightsky files that the site cannot make again: originals,
+  # profile and setup photos, logos, blog images, movies (ADR 0133). Only new
+  # and changed files come over SSH; nixtop needs no R2 key. A changed or
+  # deleted file moves to removed/<date>/ and goes after 180 days. The files
+  # are in /home/mike/backups/nightsky-files.
+  systemd.services.nightsky-files-pull = {
+    description = "Copy the new Nightsky files from general-server";
+    after = [ "network-online.target" "nightsky-db-pull.service" ];
+    wants = [ "network-online.target" ];
+    path = [ pkgs.openssh ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "mike";
+      UMask = "0077";
+      Nice = 10;
+      IOSchedulingClass = "idle";
+      ExecStart = "${pkgs.python3}/bin/python3 ${inputs.nightsky}/backend/scripts/mirror_pull.py"
+        + " --root /home/mike/backups/nightsky-files --ssh mike@pifinder.eu";
+    };
+  };
+  systemd.timers.nightsky-files-pull = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 04:15:00";
       Persistent = true;
     };
   };
