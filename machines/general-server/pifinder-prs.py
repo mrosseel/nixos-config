@@ -310,7 +310,9 @@ def dependencies(open_prs, all_ref):
     """Edges child -> parent between open PRs.
 
     base:     the child targets the head branch of the parent.
-    contains: the child holds commits of the parent that its base does not.
+    contains: the child holds commits of the parent that its base does not
+              (either the exact head commit, or most of the parent's own
+              commits when the child is a few commits behind).
     text:     the description of the child names the parent.
     """
     by_head = {}
@@ -337,6 +339,57 @@ def dependencies(open_prs, all_ref):
             if cpr["head_sha"] == ppr["head_sha"] and child < parent:
                 continue
             edges[(child, parent)] = {"kind": "contains"}
+
+    # Stale stack detection: a child PR built on another open PR loses its
+    # exact-head `contains` edge as soon as the parent gets one new commit.
+    # Compare each PR's own commit set (base..head) so a child that still holds
+    # the bulk of a parent's unique work stays stacked under it with `behind`.
+    own = {}
+    for k, pr in open_prs.items():
+        base = branch_ref(pr["repo"], pr["base"])
+        head = pr_ref(pr["repo"], pr["number"])
+        if base in all_ref and head in all_ref:
+            res = git("rev-list", "--no-merges", f"{base}..{head}", check=False)
+            if res.returncode == 0:
+                own[k] = set(res.stdout.split())
+
+    stale = {}
+    for parent, p_own in own.items():
+        if not p_own:
+            continue
+        for child, c_own in own.items():
+            if child == parent or (child, parent) in edges or (parent, child) in edges:
+                continue
+            shared = p_own & c_own
+            if not shared:
+                continue
+            behind = len(p_own) - len(shared)
+            extra = len(c_own) - len(shared)
+            # Child must actually be behind (behind == 0 is caught above), have
+            # strictly more work of its own (prevents cycles), and hold at least
+            # two-thirds of the parent's own commits within a reasonable lag.
+            if (
+                behind <= 0
+                or extra <= behind
+                or len(shared) < behind * 2
+                or behind > max(15, len(shared) // 5)
+            ):
+                continue
+            stale[(child, parent)] = (shared, behind)
+
+    # Drop sibling false positives: if every commit child shares with parent is
+    # already owned by one of parent's own parents, child and parent are
+    # siblings under that grandparent rather than parent/child.
+    all_parents = {}
+    for (c, p) in (*edges, *stale):
+        all_parents.setdefault(c, set()).add(p)
+    for (child, parent), (shared, behind) in stale.items():
+        if any(
+            g != child and g in own and shared <= own[g]
+            for g in all_parents.get(parent, ())
+        ):
+            continue
+        edges[(child, parent)] = {"kind": "contains", "behind": behind}
 
     # Leave out an edge that a longer path already gives.
     parents = {}
