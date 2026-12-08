@@ -214,6 +214,27 @@
         "type": "github"
       }
     },
+    "disko_2": {
+      "inputs": {
+        "nixpkgs": [
+          "pifinder-server",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796026689,
+        "narHash": "sha256-D95UsazXHYGv3cCKoiKAdkWttY+IewbtrCy1IB/b7rQ=",
+        "owner": "nix-community",
+        "repo": "disko",
+        "rev": "b4b178f363e2e301a6137d734414b1c0182690aa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "disko",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -1230,16 +1251,17 @@
     },
     "pifinder-server": {
       "inputs": {
+        "disko": "disko_2",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1795703163,
-        "narHash": "sha256-AOcOeIt4uDClB0VAtYRtMWBt3Dmylu6kfaK3gJudNUc=",
+        "lastModified": 1796552682,
+        "narHash": "sha256-Z/XvxMTn/u7OynCgjQAtpQxqOUcbiv64BRqlISD1b3w=",
         "owner": "mrosseel",
         "repo": "pifinder-server",
-        "rev": "e221363241dce60728701a98653f9e21c9722b8d",
+        "rev": "7cc7eb478c479df4bfe24f377cbd22e6b2a685f3",
         "type": "github"
       },
       "original": {
