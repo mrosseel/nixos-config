@@ -24,6 +24,9 @@ X-Thailand-Viewer. The view link can also reach /api/push/*, GET
                                    the bytes the server has, or {"file": ...}
                                    when the file is complete. 409 {"size": n}
                                    when X-Offset is not n
+    POST   /api/photos/fetch    -> {url, token}: the bytes of a picked Google
+                                   photo or video. With store: true, the
+                                   server keeps it and returns {"file": ...}
     GET    /api/photos/files/<f> -> serve a photo or video file, with byte
                                    ranges for the video players
     POST   /api/photos          -> add a photo: {full, thumb, day, ...}; a
@@ -1539,10 +1542,43 @@ class H(http.server.BaseHTTPRequestHandler):
             write_photos(photos)
         self._json(200, {'photos': [public_photo(p) for p in sorted_photos()]})
 
+    def _store_fetched(self, r, ctype, limit):
+        """Write the Google response r to a new photo file and answer
+        {"file": name}. A video then does not go over the slow wifi of the
+        phone twice, down and up again."""
+        ext = EXTS.get(ctype) or VIDEO_EXTS.get(ctype)
+        if not ext:
+            self._json(415, {'error': f'unsupported file type {ctype}'})
+            return
+        os.makedirs(PHOTODIR, exist_ok=True)
+        name = uuid.uuid4().hex + ext
+        tmp = os.path.join(PHOTODIR, '.' + name)
+        size = 0
+        try:
+            with open(tmp, 'wb') as f:
+                while piece := r.read(CHUNK):
+                    size += len(piece)
+                    if size > limit:
+                        raise ValueError('too large')
+                    f.write(piece)
+        except ValueError:
+            os.remove(tmp)
+            self._json(413, {'error': f'too large, at most {limit // (1024 * 1024)} MB'})
+            return
+        except OSError:
+            os.remove(tmp)
+            self._json(502, {'error': 'the download from Google stopped'})
+            return
+        os.replace(tmp, os.path.join(PHOTODIR, name))
+        last_change[0] = time.time()
+        dirty.set()
+        self._json(201, {'file': name})
+
     def _fetch_photo(self):
         """POST /api/photos/fetch {url, token}: the bytes of one picked Google
         photo or video, for the planner only. Caddy keeps the viewer out.
-        The bytes go through in pieces, a video is never in memory whole."""
+        The bytes go through in pieces, a video is never in memory whole.
+        With store, the server keeps the file and answers {"file": name}."""
         try:
             body = json.loads(self._body())
             if not isinstance(body, dict):
@@ -1572,6 +1608,9 @@ class H(http.server.BaseHTTPRequestHandler):
                     length = 0
                 if length > limit:
                     self._json(413, {'error': f'too large, at most {limit // (1024 * 1024)} MB'})
+                    return
+                if body.get('store'):
+                    self._store_fetched(r, ctype, limit)
                     return
                 if length <= 0:
                     # No length from Google: take it whole, up to the limit.
