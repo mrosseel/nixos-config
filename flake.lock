@@ -1257,11 +1257,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796552682,
-        "narHash": "sha256-Z/XvxMTn/u7OynCgjQAtpQxqOUcbiv64BRqlISD1b3w=",
+        "lastModified": 1796915440,
+        "narHash": "sha256-6wNUwGSmwI4xvERQMDxYkJkSaUFPCgEKgsVBdNhE+2M=",
         "owner": "mrosseel",
         "repo": "pifinder-server",
-        "rev": "7cc7eb478c479df4bfe24f377cbd22e6b2a685f3",
+        "rev": "a32ca735f96555ed49f0a686903db087328060be",
         "type": "github"
       },
       "original": {
