@@ -19,6 +19,11 @@ X-Thailand-Viewer. The view link can also reach /api/push/*, GET
     GET    /api/photos          -> the trip photos, newest first
     POST   /api/photos/files    -> store a photo or video file, returns
                                    {"file": ...}
+    PUT    /api/photos/parts/<id> -> one piece of a photo or video file, with
+                                   X-Offset and X-Total. Returns {"size": n},
+                                   the bytes the server has, or {"file": ...}
+                                   when the file is complete. 409 {"size": n}
+                                   when X-Offset is not n
     GET    /api/photos/files/<f> -> serve a photo or video file, with byte
                                    ranges for the video players
     POST   /api/photos          -> add a photo: {full, thumb, day, ...}; a
@@ -166,6 +171,23 @@ lock = threading.Lock()
 dirty = threading.Event()
 last_change = [0.0]
 
+# A photo or a video can also go up in pieces, see _store_part. The pieces
+# collect here, one file per upload. The wifi in a resort stops for a minute
+# at a time, and the app then goes on from the last byte that came in.
+PARTDIR = os.path.join(ROOT, 'parts')
+# The most that one piece can carry. The app sends 512 KB.
+MAX_PIECE = 8 * 1024 * 1024
+# An upload that gets no new piece for this many seconds is dropped.
+PART_KEEP = 2 * 24 * 3600
+# Uploads that are complete, {id: (file name, time)}. When the answer to the
+# last piece does not reach the phone, the app asks again and gets the same
+# file, not a second copy.
+parts_done = {}
+# The upload ids that a request is writing now. The app sends a piece again
+# when the last one stalls, and the old request can still be open here.
+parts_busy = set()
+parts_lock = threading.Lock()
+
 # The off-site copy is best effort and off the request path, so a broken deploy
 # key would otherwise be silent until someone read the journal. The result of
 # the last attempt is published for the app to show.
@@ -290,6 +312,18 @@ def release_all():
 
 def photo_url(name):
     return '/api/photos/files/' + name
+
+
+def drop_old_parts():
+    """Remove the uploads that got no piece for PART_KEEP seconds."""
+    now = time.time()
+    for name in os.listdir(PARTDIR):
+        path = os.path.join(PARTDIR, name)
+        try:
+            if now - os.path.getmtime(path) > PART_KEEP:
+                os.remove(path)
+        except OSError:
+            pass
 
 
 def public_photo(p):
@@ -754,7 +788,7 @@ def ensure_repo():
         git('init', '-q', '-b', 'main')
     with open(os.path.join(ROOT, '.gitignore'), 'w') as f:
         # Attachments are tracked: they are trip data too. Only scratch is not.
-        f.write('*.tmp\nsnapshots/\nlocation.json\ntrack.json\npush.json\n')
+        f.write('*.tmp\nsnapshots/\nparts/\nlocation.json\ntrack.json\npush.json\n')
     if REMOTE:
         git('remote', 'remove', 'origin', check=False)
         git('remote', 'add', 'origin', REMOTE, check=False)
@@ -1082,6 +1116,81 @@ class H(http.server.BaseHTTPRequestHandler):
         dirty.set()
         return name
 
+    def _store_part(self, upload):
+        """PUT /api/photos/parts/<upload>: add the body at byte X-Offset of
+        the upload. A body that stops early keeps the bytes that came in. An
+        empty body only asks how many bytes the server has."""
+        ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        ext = EXTS.get(ctype) or VIDEO_EXTS.get(ctype)
+        if not ext:
+            self._json(415, {'error': 'unsupported file type'})
+            return
+        limit = MAX_VIDEO if ctype in VIDEO_EXTS else MAX_IMAGE
+        try:
+            offset = int(self.headers.get('X-Offset') or '')
+            total = int(self.headers.get('X-Total') or '')
+        except ValueError:
+            self._json(400, {'error': 'X-Offset and X-Total are required'})
+            return
+        n = self._length()
+        if total <= 0 or total > limit:
+            self._json(413, {'error': f'file too large, at most {limit // (1024 * 1024)} MB'})
+            return
+        if offset < 0 or n > MAX_PIECE or offset + n > total:
+            self._json(400, {'error': 'bad piece'})
+            return
+        with parts_lock:
+            now = time.time()
+            for k, (_, at) in list(parts_done.items()):
+                if now - at > PART_KEEP:
+                    del parts_done[k]
+            if upload in parts_done:
+                self._json(201, {'file': parts_done[upload][0]})
+                return
+            if upload in parts_busy:
+                self._json(503, {'error': 'the last piece is still open'})
+                return
+            parts_busy.add(upload)
+        try:
+            os.makedirs(PARTDIR, exist_ok=True)
+            path = os.path.join(PARTDIR, upload)
+            if offset == 0:
+                drop_old_parts()
+            have = os.path.getsize(path) if os.path.exists(path) else 0
+            if offset != have:
+                self._json(409, {'size': have})
+                return
+            with open(path, 'ab') as f:
+                left = n
+                try:
+                    while left > 0:
+                        piece = self.rfile.read(min(CHUNK, left))
+                        if not piece:
+                            break
+                        f.write(piece)
+                        left -= len(piece)
+                except OSError:
+                    pass
+            have = os.path.getsize(path)
+            if have < offset + n:
+                # The app sends the rest again, from this size.
+                self._json(400, {'error': 'upload stopped early', 'size': have})
+                return
+            if have < total:
+                self._json(200, {'size': have})
+                return
+            name = uuid.uuid4().hex + ext
+            os.makedirs(PHOTODIR, exist_ok=True)
+            os.replace(path, os.path.join(PHOTODIR, name))
+            with parts_lock:
+                parts_done[upload] = (name, time.time())
+            last_change[0] = time.time()
+            dirty.set()
+            self._json(201, {'file': name})
+        finally:
+            with parts_lock:
+                parts_busy.discard(upload)
+
     def _image_path(self):
         name = os.path.basename(self.path[len('/api/images/'):])
         ext = os.path.splitext(name)[1].lower()
@@ -1179,6 +1288,13 @@ class H(http.server.BaseHTTPRequestHandler):
         self._json(404, {'error': 'not found'})
 
     def do_PUT(self):
+        if self.path.startswith('/api/photos/parts/'):
+            upload = self.path[len('/api/photos/parts/'):]
+            if ID_RE.match(upload):
+                self._store_part(upload)
+            else:
+                self._json(404, {'error': 'not found'})
+            return
         if self.path == '/api/photos/order':
             self._order_photos()
             return
