@@ -353,6 +353,14 @@ def dependencies(open_prs, all_ref):
             if res.returncode == 0:
                 own[k] = set(res.stdout.split())
 
+    # A trunk is a PR whose head branch is the target of other open PRs (the
+    # nixos branch). A PR built on a trunk can have less work of its own than
+    # the trunk has new commits since the branch point.
+    targets = {(pr["repo"], pr["base"]) for pr in open_prs.values()}
+    trunks = {
+        k for k, pr in open_prs.items() if (pr["head_repo"], pr["head_ref"]) in targets
+    }
+
     stale = {}
     for parent, p_own in own.items():
         if not p_own:
@@ -360,17 +368,25 @@ def dependencies(open_prs, all_ref):
         for child, c_own in own.items():
             if child == parent or (child, parent) in edges or (parent, child) in edges:
                 continue
+            # A trunk is never stacked on a PR that is not a trunk.
+            if child in trunks and parent not in trunks:
+                continue
+            on_trunk = parent in trunks and child not in trunks
             shared = p_own & c_own
             if not shared:
                 continue
             behind = len(p_own) - len(shared)
             extra = len(c_own) - len(shared)
             # Child must actually be behind (behind == 0 is caught above), have
-            # strictly more work of its own (prevents cycles), and hold at least
-            # two-thirds of the parent's own commits within a reasonable lag.
+            # work of its own, and hold at least two-thirds of the parent's own
+            # commits within a reasonable lag. Between two PRs of the same
+            # kind, the child must have strictly more work of its own than it
+            # is behind (prevents cycles). The trunk rule above prevents cycles
+            # for a PR on a trunk.
             if (
                 behind <= 0
-                or extra <= behind
+                or extra <= 0
+                or (extra <= behind and not on_trunk)
                 or len(shared) < behind * 2
                 or behind > max(15, len(shared) // 5)
             ):
