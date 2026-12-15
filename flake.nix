@@ -89,6 +89,16 @@
       inputs.nixpkgs.follows = "nixpkgs-stable";
     };
 
+    # rex: the Rex terminal multiplexer from Superlogical. It is not in
+    # nixpkgs. This is Superlogical's own flake. It packages the release
+    # binary (unfree) and allows only rex as unfree. The stable channel URL
+    # moves, but flake.lock records the exact release. Update with
+    # `nix flake update rex`. Used on nixtop in modules/home-manager/rex.nix.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # grower: daily directory-size inventory. Published so every host (incl.
     # the Mac) can fetch it. Override locally during dev with:
     #   --override-input grower path:/home/mike/dev/grower
@@ -540,6 +550,7 @@
               imports = [
                 ./modules/home-manager
                 ./modules/home-manager/thunderbird.nix
+                ./modules/home-manager/rex.nix
                 omarchy-nix.homeManagerModules.default
               ];
 
