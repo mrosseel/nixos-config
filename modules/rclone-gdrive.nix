@@ -30,7 +30,7 @@
       # which left the service stuck in a "directory already mounted" restart loop).
       # Must use the setuid wrapper: ${pkgs.fuse}/bin/fusermount is not setuid, so
       # unmounting fails with "Operation not permitted" whatever flags are passed.
-      ExecStartPre = "-/run/wrappers/bin/fusermount -uz /home/mike/GoogleDrive";
+      ExecStartPre = "-/run/wrappers/bin/fusermount3 -uz /home/mike/GoogleDrive";
       # Skip cleanly on a machine where `rclone config` has not been run yet.
       # Without this the mount fails and Restart=on-failure retries every 10s
       # forever, because the remote and its token are user state, not in git.
@@ -52,7 +52,7 @@
           --drive-acknowledge-abuse \
           --log-level INFO
       '';
-      ExecStop = "-/run/wrappers/bin/fusermount -uz /home/mike/GoogleDrive";
+      ExecStop = "-/run/wrappers/bin/fusermount3 -uz /home/mike/GoogleDrive";
       Restart = "on-failure";
       RestartSec = "10s";
       User = "mike";
