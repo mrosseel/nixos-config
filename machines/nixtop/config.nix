@@ -281,6 +281,8 @@ in
     extraGroups = [ "networkmanager" "wheel" "video" "input" "render" "plugdev" "scanner" "dialout" ];
     shell = pkgs.nushell;
     openssh.authorizedKeys.keys = [
+      # herdr Android app (Z Fold8): Ed25519 only, tailnet only
+      ''from="100.64.0.0/10" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBhZ51s5o22V4u33sINUI5YyWRnJJZELKwvPnpMzIB9R herdr-mobile''
       # "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCh8r6wZSXIWftEm6FvYVU0dk0lLo4yC5iw0gink9VCEyGEgS90D5T6s3CQb42HTssCoUdzRn0lv7fSfU4vPyEa6fAbAIIC0YYChP5y9uvttqo5GIjf/+OrpP79PF90/auKuaHUs41fjEYK7w2h6ZDY8+oQdDWvtGpjkG0PQBOC4GPLEwX95tBOZK3BsxnLXCMIdFrCrOb4RoJY45u1C8MtZZ5Zh4g6wzGz543LcX40kuprhgmqqskR7FkrZUL6Jch1GHQSQsK8O1RCcAivXWMilcrmGAvPUk+cR6oP6PAzt1jRbgEnoYxCjvo5AJHFXxg/Z+eSmx6y/x0mLOGItwi5 mike@Macintosh-2.local"
     ];
   };

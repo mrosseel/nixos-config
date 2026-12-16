@@ -68,7 +68,8 @@ let
   hasOmarchy = options ? omarchy;
 in
 {
-  home.packages = [ pkgs.herdr ];
+  # herdr-core: the daemon the herdr phone app talks to over SSH.
+  home.packages = [ pkgs.herdr pkgs.herdr-core ];
 
   home.file.".local/share/omarchy/config/herdr/config.toml" =
     lib.mkIf hasOmarchy { source = lib.mkForce omarchyConfig; };
