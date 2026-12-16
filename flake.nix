@@ -76,6 +76,10 @@
     # for that lead time; nixpkgs trails by a patch release or two.
     claude-code.url = "github:sadjow/claude-code-nix";
     codex-cli-nix.url = "github:sadjow/codex-cli-nix";
+    # llm-agents: daily CI updates for antigravity-cli (agy), with prebuilt
+    # binaries on cache.numtide.com. Keep its own nixpkgs pin so cache hits stay
+    # intact. Update with `nix flake update llm-agents`.
+    llm-agents.url = "github:numtide/llm-agents.nix";
 
     # hunk: review-first terminal diff viewer. Home-manager module wired in
     # modules/home-manager/hunk.nix (shared across all hosts).
@@ -192,9 +196,11 @@
       # so only omarchy hosts carry it. Appends to the default cache.nixos.org.
       nix.settings.extra-substituters = [
         "https://nix-community.cachix.org"
+        "https://cache.numtide.com"
       ];
       nix.settings.extra-trusted-public-keys = [
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+        "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
       ];
     };
     configuration = { pkgs, ... }: {

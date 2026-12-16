@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 let
   # GPU VRAM management scripts
   gpu-vram-set = pkgs.writeShellScriptBin "gpu-vram-set" ''
@@ -215,7 +215,9 @@ in
     (pkgs.callPackage ../packages/grok-bot.nix { })
     # pkgs.gemini-cli  # Disabled due to CVE-2024-23342 in ecdsa dependency
     # Google AI Pro reaches its quota through Antigravity CLI (agy).
-    pkgs.antigravity-cli
+    # Pulled from numtide/llm-agents.nix (daily CI + cache.numtide.com) instead
+    # of nixpkgs so releases don't wait on nixos-unstable Hydra gating.
+    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli
     pkgs.ollama
     pkgs.opencode
     # GPU VRAM management tools
