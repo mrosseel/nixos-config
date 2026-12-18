@@ -540,6 +540,8 @@ in
           respond @other 405
           reverse_proxy https://ddbeeedxfpnp0.cloudfront.net
         }
+        # docs/<PR number> is a docs preview: a link into /nix/store that the
+        # pifinder-prs timer makes (pifinder-prs.nix). Static files only.
         handle {
           root * /var/www/builds.pifinder.eu
           file_server
@@ -549,9 +551,21 @@ in
           X-Content-Type-Options "nosniff"
           X-Frame-Options "DENY"
           Referrer-Policy "strict-origin-when-cross-origin"
-          Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
           Cache-Control "no-cache"
           -Server
+        }
+        @site not path /docs/*
+        header @site Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+        # The docs HTML comes from the PR author. The sandbox directive gives
+        # it an opaque origin, so its scripts cannot read or change the
+        # storage of the builds page. Fonts then load as cross-origin
+        # requests, so the docs allow any origin. Sphinx and its theme use
+        # inline scripts and styles. Mermaid loads from jsDelivr.
+        # pifinder-docs.nix replaces localStorage, which the sandbox blocks.
+        @docs path /docs/*
+        header @docs {
+          Content-Security-Policy "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+          Access-Control-Allow-Origin "*"
         }
       '';
     };

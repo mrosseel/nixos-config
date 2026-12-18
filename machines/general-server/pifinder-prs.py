@@ -15,21 +15,26 @@ The GitHub API gives only the PR data (title, state, base branch, merge
 commit). The script keeps that data on disk and asks only for the PRs that
 changed since the last run. One run uses 2 requests, a full refresh about 10.
 
+The script also builds the Sphinx docs of each open testable brickbots PR when
+its head commit changes (see "Docs previews" below).
+
 Input:  GitHub (git fetch and the REST API), the update manifest.
 Output: $PRS_OUT (written atomically). On a failure the old file stays.
+        $PRS_DOCS_DIR/<PR number>: a link to the built docs of that PR.
 """
 
 import datetime as dt
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 REPOS = ["brickbots/PiFinder", "mrosseel/PiFinder"]
 # Branches that the Releases tab shows, as (repo, branch).
@@ -71,6 +76,37 @@ REF_RE = re.compile(
 STATE = Path(os.environ.get("PRS_STATE", "/var/lib/pifinder-prs"))
 OUT = Path(os.environ.get("PRS_OUT", "/var/www/builds.pifinder.eu/data/prs.json"))
 MIRROR = STATE / "mirror.git"
+
+# Docs previews. The docs build is off when PRS_DOCS_NIX is not set.
+DOCS_NIX = os.environ.get("PRS_DOCS_NIX")
+# Store paths that pifinder-docs.nix gets as build inputs.
+DOCS_INPUTS = {
+    "python": os.environ.get("PRS_DOCS_PYTHON", ""),
+    "bash": os.environ.get("PRS_DOCS_BASH", ""),
+    "coreutils": os.environ.get("PRS_DOCS_COREUTILS", ""),
+}
+DOCS_DIR = Path(os.environ.get("PRS_DOCS_DIR", "/var/www/builds.pifinder.eu/docs"))
+# The docs of PR n are at this path on the site, relative to the page.
+DOCS_URL = "docs/{}/"
+DOCS_REPO = "brickbots/PiFinder"
+DOCS_LABEL = "testable"
+# At most this many docs builds in one run, one at a time.
+DOCS_MAX_BUILDS = int(os.environ.get("PRS_DOCS_MAX_BUILDS", "3"))
+# Seconds for one docs build. Nix stops the build, the script stops nix-build.
+DOCS_TIMEOUT = 600
+DOCS_SILENT = 300
+# A failed build of a head commit gets one more try after this time.
+DOCS_RETRY_SECONDS = 6 * 3600
+# The docs/ tree of one commit is about 120 MB, most of it images.
+DOCS_MAX_BYTES = 400 * 1024 * 1024
+# The repo with the docs files starts again from empty above this size.
+DOCS_GIT_MAX = 1024 * 1024 * 1024
+DOCS_GIT = STATE / "docs.git"
+# nix-build out-links. They keep the built docs from the Nix garbage collector.
+DOCS_ROOTS = STATE / "docs-roots"
+DOCS_STATE = STATE / "docs.json"
+DOCS_FETCH = ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+              "--recurse-submodules=no", "--filter=blob:none"]
 
 
 def log(msg):
@@ -525,6 +561,280 @@ def placement(cols, merged):
     return where
 
 
+# --- Docs previews -----------------------------------------------------------
+#
+# For each open brickbots PR with the testable label, the script builds the
+# Sphinx docs of the head commit and links them at $PRS_DOCS_DIR/<number>.
+# conf.py and the Sphinx extensions are code of the PR author. Sphinx runs only
+# in the Nix build sandbox (pifinder-docs.nix): no network, no server files,
+# user nixbld. The script never runs Sphinx itself.
+#
+# 1. A separate bare repo (docs.git) gets the commit with its trees (depth 1)
+#    and the blobs under docs/. The PR-data mirror keeps commits only.
+# 2. The script writes the docs/ files to a temporary directory. It skips
+#    symbolic links and submodules.
+# 3. nix-build copies that directory into the store and runs sphinx-build.
+#    The out-link in docs-roots/ keeps the result from the garbage collector.
+# 4. $PRS_DOCS_DIR/<number> is a symbolic link to the result in /nix/store.
+#
+# docs.json keeps, for each PR, the commit of the built docs and the commit of
+# a failed build. The script builds again for a new head commit, and for a
+# failed head commit after DOCS_RETRY_SECONDS. A failed build keeps the old
+# docs. A failed fetch from GitHub counts as no try.
+
+
+class DocsError(Exception):
+    pass
+
+
+def docs_git(*args, input=None, check=True):
+    env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0")
+    res = subprocess.run(
+        ["git", "--git-dir", str(DOCS_GIT), *args],
+        input=input, capture_output=True, env=env, timeout=DOCS_TIMEOUT, check=False,
+    )
+    if check and res.returncode != 0:
+        raise DocsError(f"git {args[0]}: {res.stderr.decode(errors='replace').strip()[-300:]}")
+    return res
+
+
+def dir_bytes(path):
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file() and not f.is_symlink())
+
+
+def docs_repo():
+    """Make docs.git, or make it again when it is too big."""
+    if (DOCS_GIT / "HEAD").exists() and dir_bytes(DOCS_GIT) > DOCS_GIT_MAX:
+        log(f"{DOCS_GIT} is above {DOCS_GIT_MAX >> 20} MB. Starting it again.")
+        shutil.rmtree(DOCS_GIT)
+    if not (DOCS_GIT / "HEAD").exists():
+        DOCS_GIT.mkdir(parents=True, exist_ok=True)
+        docs_git("init", "--quiet", "--bare")
+        docs_git("config", "remote.origin.url", f"https://github.com/{DOCS_REPO}.git")
+        docs_git("config", "remote.origin.promisor", "true")
+        docs_git("config", "remote.origin.partialclonefilter", "blob:none")
+
+
+def docs_export(sha, dest):
+    """Write the docs/ tree of a commit to dest. Returns the number of bytes."""
+    if docs_git("cat-file", "-e", f"{sha}^{{commit}}", check=False).returncode != 0:
+        docs_git(*DOCS_FETCH, "--depth=1", "origin", sha)
+
+    files = []
+    out = docs_git("ls-tree", "-r", "-z", "--full-tree", sha, "--", "docs").stdout
+    for rec in out.split(b"\0"):
+        if not rec:
+            continue
+        meta, raw = rec.split(b"\t", 1)
+        mode, kind, oid = meta.decode().split()
+        # Regular files only: no symbolic links, no submodules.
+        if kind != "blob" or mode not in ("100644", "100755"):
+            continue
+        path = PurePosixPath(os.fsdecode(raw))
+        if path.is_absolute() or any(p in ("", ".", "..", ".git") for p in path.parts):
+            raise DocsError(f"bad path in the tree: {path}")
+        files.append((oid, path))
+    if not files:
+        raise DocsError("the commit has no docs/")
+
+    oids = "".join(f"{oid}\n" for oid, _ in files).encode()
+    missing = [line.split()[0] for line in
+               docs_git("cat-file", "--batch-check", input=oids).stdout.splitlines()
+               if line.endswith(b" missing")]
+    if missing:
+        log(f"Fetching {len(missing)} docs files of {sha[:8]}.")
+        docs_git(*DOCS_FETCH, "origin", "--stdin", input=b"\n".join(missing) + b"\n")
+    total = 0
+    for line in docs_git("cat-file", "--batch-check", input=oids).stdout.splitlines():
+        parts = line.split()
+        if parts[-1] == b"missing":
+            raise DocsError(f"GitHub did not send {parts[0].decode()}")
+        total += int(parts[-1])
+    if total > DOCS_MAX_BYTES:
+        raise DocsError(f"docs/ has {total >> 20} MB, the limit is {DOCS_MAX_BYTES >> 20} MB")
+
+    # Stream the files: the docs are bigger than the memory limit allows.
+    env = dict(os.environ, GIT_NO_LAZY_FETCH="1")
+    proc = subprocess.Popen(["git", "--git-dir", str(DOCS_GIT), "cat-file", "--batch"],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+    try:
+        proc.stdin.write(oids)
+        proc.stdin.close()
+        for oid, path in files:
+            header = proc.stdout.readline().split()
+            if not header or header[0].decode() != oid:
+                raise DocsError(f"git cat-file gave {header} for {oid}")
+            left = int(header[2])
+            target = dest.joinpath(*path.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with open(target, "wb") as f:
+                while left:
+                    chunk = proc.stdout.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise DocsError("git cat-file stopped early")
+                    f.write(chunk)
+                    left -= len(chunk)
+            proc.stdout.read(1)
+    finally:
+        proc.kill()
+        proc.wait()
+    return total
+
+
+def docs_build(number, src):
+    """Build the docs in src with pifinder-docs.nix. Returns the store path."""
+    DOCS_ROOTS.mkdir(parents=True, exist_ok=True)
+    args = [arg for name, value in DOCS_INPUTS.items() for arg in ("--argstr", name, value)]
+    cmd = [
+        "nix-build", DOCS_NIX, "--argstr", "src", str(src), *args,
+        # nix-build changes the link only when the build succeeds.
+        "--out-link", str(DOCS_ROOTS / str(number)),
+        "--max-jobs", "1", "--cores", "2",
+        "--option", "sandbox", "true",
+        "--option", "timeout", str(DOCS_TIMEOUT),
+        "--max-silent-time", str(DOCS_SILENT),
+        "--quiet",
+    ]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=DOCS_TIMEOUT + 60,
+                             check=False)
+    except subprocess.TimeoutExpired:
+        raise DocsError(f"no result after {DOCS_TIMEOUT + 60} s") from None
+    if res.returncode != 0:
+        # The last lines of the build log ("> ..."), else the last lines of nix.
+        lines = [line.strip() for line in res.stderr.splitlines() if line.strip()]
+        build_log = [line[1:].strip() for line in lines if line.startswith(">")]
+        raise DocsError(" | ".join(build_log[-4:] or lines[-4:])[-300:]
+                        or f"nix-build exit {res.returncode}")
+    out = res.stdout.strip().splitlines()[-1]
+    if not (Path(out) / "index.html").is_file():
+        raise DocsError("the build has no index.html")
+    return out
+
+
+def docs_link(number, store_path):
+    """Point $PRS_DOCS_DIR/<number> at the store path, atomically."""
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = DOCS_DIR / f".{number}.new"
+    tmp.unlink(missing_ok=True)
+    tmp.symlink_to(store_path)
+    os.replace(tmp, DOCS_DIR / str(number))
+
+
+def docs_remove(number):
+    for path in (DOCS_DIR / str(number), DOCS_ROOTS / str(number)):
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path)
+
+
+def docs_scope(open_prs):
+    """The PRs that get docs: open brickbots PRs with the testable label."""
+    return {pr["number"]: pr for pr in open_prs.values()
+            if pr["repo"] == DOCS_REPO and DOCS_LABEL in pr.get("labels", [])}
+
+
+def docs_field(entry):
+    """The docs entry of a PR in prs.json."""
+    field = {}
+    if entry.get("sha"):
+        field.update(url=entry["url"], sha=entry["sha"], at=entry["at"])
+    if entry.get("failed_sha"):
+        field.update(failed_sha=entry["failed_sha"], failed_at=entry["failed_at"],
+                     error=entry["error"])
+    return field
+
+
+def docs_load():
+    try:
+        return json.loads(DOCS_STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def docs_update(scope, state):
+    """Delete the docs of PRs out of scope and build the docs of new heads.
+
+    Returns True when docs.json changed.
+    """
+    changed = False
+    for n in list(state):
+        if int(n) not in scope:
+            log(f"Deleting the docs of PR {n}: it is closed or not testable.")
+            docs_remove(n)
+            del state[n]
+            changed = True
+    # Links that docs.json does not know, for example after a crash.
+    for folder in (DOCS_DIR, DOCS_ROOTS):
+        if not folder.is_dir():
+            continue
+        for path in folder.iterdir():
+            if path.name in state:
+                continue
+            log(f"Deleting {path}: docs.json does not know it.")
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+    if changed:
+        write_json(DOCS_STATE, state)
+
+    def needs_build(n, pr):
+        entry = state.get(str(n), {})
+        if pr["head_sha"] == entry.get("sha"):
+            return False
+        if pr["head_sha"] == entry.get("failed_sha"):
+            failed = dt.datetime.fromisoformat(entry["failed_at"]).timestamp()
+            return time.time() - failed > DOCS_RETRY_SECONDS
+        return True
+
+    todo = [pr for n, pr in sorted(scope.items(), key=lambda kv: kv[1]["updated_at"], reverse=True)
+            if needs_build(n, pr)]
+    if not todo:
+        log(f"Docs: {len(scope)} PRs, none to build.")
+        return changed
+    log(f"Docs to build: {len(todo)}. This run builds at most {DOCS_MAX_BUILDS}.")
+    try:
+        docs_repo()
+    except (DocsError, OSError, subprocess.TimeoutExpired) as err:
+        log(f"Docs repo failed: {err}")
+        return changed
+
+    for pr in todo[:DOCS_MAX_BUILDS]:
+        n, sha = pr["number"], pr["head_sha"]
+        entry = state.setdefault(str(n), {})
+        start = time.monotonic()
+        with tempfile.TemporaryDirectory(dir=STATE, prefix="docs-src-") as tmp:
+            try:
+                size = docs_export(sha, Path(tmp))
+            except (DocsError, OSError, subprocess.TimeoutExpired) as err:
+                # Most often GitHub. The next run tries again.
+                log(f"Docs of PR {n} ({sha[:8]}): fetch failed: {err}")
+                if not entry:
+                    del state[str(n)]
+                continue
+            try:
+                store = docs_build(n, Path(tmp))
+            except DocsError as err:
+                log(f"Docs of PR {n} ({sha[:8]}): build failed: {err}")
+                entry.update(failed_sha=sha, failed_at=now(), error=str(err)[-300:])
+            else:
+                docs_link(n, store)
+                for k in ("failed_sha", "failed_at", "error"):
+                    entry.pop(k, None)
+                entry.update(sha=sha, at=now(), url=DOCS_URL.format(n), store=store)
+                log(f"Docs of PR {n} ({sha[:8]}): built from {size >> 20} MB "
+                    f"in {time.monotonic() - start:.0f} s: {store}")
+        write_json(DOCS_STATE, state)
+        changed = True
+    return changed
+
+
+def now():
+    return dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+
+
 # --- Output ------------------------------------------------------------------
 
 # --- PRs that are already merged by another route --------------------------
@@ -654,18 +964,34 @@ def main():
             pr["body"] = body[:BODY_CHARS] + ("…" if len(body) > BODY_CHARS else "")
         out_prs[k] = pr
 
-    write_json(OUT, {
-        "schema": 1,
-        "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "api_requests": api.requests,
-        "api_errors": api.errors,
-        "prs": out_prs,
-        "edges": edges,
-        "columns": cols,
-        "placement": rows,
-    })
+    scope = docs_scope(open_prs) if DOCS_NIX else {}
+    docs = docs_load() if DOCS_NIX else {}
+
+    def write_out():
+        for n in scope:
+            field = docs_field(docs.get(str(n), {}))
+            if field:
+                out_prs[key(DOCS_REPO, n)]["docs"] = field
+            else:
+                out_prs[key(DOCS_REPO, n)].pop("docs", None)
+        write_json(OUT, {
+            "schema": 1,
+            "generated_at": now(),
+            "api_requests": api.requests,
+            "api_errors": api.errors,
+            "prs": out_prs,
+            "edges": edges,
+            "columns": cols,
+            "placement": rows,
+        })
+
+    # The PR data first: the docs builds can take minutes.
+    write_out()
     log(f"Wrote {OUT}: {len(open_prs)} open PRs, {len(edges)} edges, "
         f"{len(rows)} release rows, {api.requests} API requests.")
+    if DOCS_NIX and docs_update(scope, docs):
+        write_out()
+        log(f"Wrote {OUT} again with the docs state of {len(docs)} PRs.")
 
 
 if __name__ == "__main__":
