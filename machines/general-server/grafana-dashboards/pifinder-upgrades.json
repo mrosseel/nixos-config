@@ -1,0 +1,336 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Monitoring",
+      "tags": [
+        "monitoring"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "icon": "external link"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": [
+    "monitoring",
+    "pifinder",
+    "loki"
+  ],
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "PiFinder upgrades",
+  "uid": "pifinder-upgrades",
+  "templating": {
+    "list": [
+      {
+        "name": "build",
+        "label": "Build",
+        "type": "textbox",
+        "query": "159mwi05aya8gncbajyhbhdzddhkc3m6",
+        "current": {
+          "selected": false,
+          "text": "159mwi05aya8gncbajyhbhdzddhkc3m6",
+          "value": "159mwi05aya8gncbajyhbhdzddhkc3m6"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "159mwi05aya8gncbajyhbhdzddhkc3m6",
+            "value": "159mwi05aya8gncbajyhbhdzddhkc3m6"
+          }
+        ]
+      },
+      {
+        "name": "ci",
+        "label": "CI filter",
+        "type": "textbox",
+        "query": "Nix/2.36|urllib/3.14",
+        "current": {
+          "selected": false,
+          "text": "Nix/2.36|urllib/3.14",
+          "value": "Nix/2.36|urllib/3.14"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "Nix/2.36|urllib/3.14",
+            "value": "Nix/2.36|urllib/3.14"
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Upgrades with the delta download",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Upgrade starts",
+      "description": "POST /update-start requests on deltas.pifinder.io.",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"caddy\", request_host=~\"deltas.pifinder.(io|eu)\", method=\"POST\"} | json uri=\"request.uri\", ip=\"request.client_ip\" | uri=\"/update-start\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Addresses",
+      "description": "Different client addresses that started an upgrade.",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(sum by (ip) (count_over_time({job=\"caddy\", request_host=~\"deltas.pifinder.(io|eu)\", method=\"POST\"} | json uri=\"request.uri\", ip=\"request.client_ip\" | uri=\"/update-start\" [$__range])))",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Upgrade starts per day",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 16,
+        "h": 7
+      },
+      "interval": "1d",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"caddy\", request_host=~\"deltas.pifinder.(io|eu)\", method=\"POST\"} | json uri=\"request.uri\", ip=\"request.client_ip\" | uri=\"/update-start\" [$__interval]))",
+          "legendFormat": "starts",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "row",
+      "title": "One build",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Device addresses for the build",
+      "description": "Different addresses that got the system .narinfo of the build, without CI.",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 4,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(sum by (ip) (count_over_time({job=\"caddy\", request_host=~\"cache.pifinder.(io|eu)\", status=\"200\"} |~ \"($build).narinfo\" | json ip=\"request.client_ip\", ua=\"request.headers[\\\"User-Agent\\\"][0]\" | ua !~ \".*($ci).*\" [$__range])))",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Requests for the build",
+      "description": "All requests for the system .narinfo of the build, CI included.",
+      "datasource": "Loki",
+      "gridPos": {
+        "x": 4,
+        "y": 9,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (ip, ua) (count_over_time({job=\"caddy\", request_host=~\"cache.pifinder.(io|eu)\", status=\"200\"} |~ \"($build).narinfo\" | json ip=\"request.client_ip\", ua=\"request.headers[\\\"User-Agent\\\"][0]\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "Address",
+              "ua": "User-Agent",
+              "Value #A": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "User-Agent"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "How to read this page",
+      "gridPos": {
+        "x": 16,
+        "y": 9,
+        "w": 8,
+        "h": 12
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Upgrades with the delta download.** A device calls `POST /update-start` one time for each upgrade. A migration from Pi OS does not call it.\n\n**One build.** Put the hash of a `store_path` from `update-manifest.json` in **Build**. For more than one hash, write `a|b`. The panels count the addresses that got the system `.narinfo` of the build. This includes migrations. A migration gets the newest release.\n\n**CI filter.** The count ignores a User-Agent that matches **CI filter**. The table shows all requests. Change the filter if the table shows a cloud address with a different User-Agent.\n\n**Limits.** A count is a start, not a result. An address is not a device.\n"
+      }
+    }
+  ]
+}
