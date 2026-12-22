@@ -974,11 +974,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1797384636,
-        "narHash": "sha256-OJEWso98eABkCxxsz0KhEZmS4dUtBo93dH+cFAt9Kbw=",
+        "lastModified": 1797910638,
+        "narHash": "sha256-h6C+wBVfp2H8c09kOwltpzJZuv+kVBeoJcSad1NqFII=",
         "owner": "mrosseel",
         "repo": "nightsky",
-        "rev": "b85205c8067d5980f97a2bca8a5a9e571714968c",
+        "rev": "b24b78b438314c8379f9b5528000fe0ef98dd654",
         "type": "github"
       },
       "original": {
