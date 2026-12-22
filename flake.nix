@@ -732,6 +732,7 @@
         ./machines/proxnix/couchdb.nix
         ./machines/proxnix/minecraft.nix
         ./machines/proxnix/homepage.nix
+        ./machines/proxnix/lnd-backup.nix
         inputs.nix-minecraft.nixosModules.minecraft-servers
         { nixpkgs.overlays = [ inputs.nix-minecraft.overlay ]; }
         ./modules/openssh.nix
