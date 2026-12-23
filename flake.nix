@@ -473,6 +473,7 @@
         ./modules/scanning.nix
         ./modules/games.nix
         ./modules/linux/avahi.nix
+        ./modules/linux/pifinder-telemetry-server.nix
         ./modules/rclone-gdrive.nix
         ./modules/anydesk.nix
         ./modules/dropbox.nix
