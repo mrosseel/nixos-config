@@ -838,6 +838,12 @@ in
   };
 
   # Firewall
+  # Telemetry of my PiFinders. Port 5140, files in /var/lib/pifinder-telemetry.
+  services.pifinder-telemetry-server = {
+    enable = true;
+    user = "mike";
+  };
+
   networking.firewall.allowedTCPPorts = [
     24800  # Barrier
     22000  # Syncthing sync
