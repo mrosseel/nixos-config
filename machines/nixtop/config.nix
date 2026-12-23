@@ -838,10 +838,12 @@ in
   };
 
   # Firewall
-  # Telemetry of my PiFinders. Port 5140, files in /var/lib/pifinder-telemetry.
+  # Telemetry of my PiFinders. Port 5140, only from the home network. Files in /var/lib/pifinder-telemetry.
   services.pifinder-telemetry-server = {
     enable = true;
     user = "mike";
+    # The home network. Tailscale is a trusted interface.
+    network = "192.168.5.0/24";
   };
 
   networking.firewall.allowedTCPPorts = [
