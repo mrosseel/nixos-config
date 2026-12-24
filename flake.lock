@@ -974,11 +974,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1797910638,
-        "narHash": "sha256-h6C+wBVfp2H8c09kOwltpzJZuv+kVBeoJcSad1NqFII=",
+        "lastModified": 1798087090,
+        "narHash": "sha256-f6gGIe3h6SuLKUUCiYadO2OpGY18mg/seK5nnVINfw0=",
         "owner": "mrosseel",
         "repo": "nightsky",
-        "rev": "b24b78b438314c8379f9b5528000fe0ef98dd654",
+        "rev": "7b33a8ba08d44014e956296909c024ea991f6f5e",
         "type": "github"
       },
       "original": {
@@ -1344,11 +1344,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797771894,
-        "narHash": "sha256-b561ji3x/I1yYcid2JBF59Bjxv3XcflDkWDalft3egA=",
+        "lastModified": 1798097888,
+        "narHash": "sha256-fKWi+h7bXcLl2/tZjggwx5hHhZCYtBNw+tOyJGu7eQk=",
         "owner": "mrosseel",
         "repo": "pifinder-server",
-        "rev": "f3fc85d630dc9f42e6bc6614725f1bc48a1d0347",
+        "rev": "e59b2bbd362f357b22104dc0aded07f47595bc2d",
         "type": "github"
       },
       "original": {
