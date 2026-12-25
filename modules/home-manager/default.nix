@@ -31,6 +31,9 @@ let
   # never to `nix flake update`: --override-input implies --no-write-lock-file,
   # so the local path stays out of the committed flake.lock.
   omarchyOverride = lib.optionalString isNixtop " --override-input omarchy-nix path:/home/mike/dev/omacom/omarchy-nix";
+  # Codex and Claude Code always build from the newest release: each rebuild
+  # alias first moves these two inputs in flake.lock. Commit the lock after.
+  agentInputsUpdate = "nix flake update --flake ~/nixos-config codex-cli-nix claude-code";
   hyprSessionAliases = lib.optionalAttrs isHyprland {
     hsave = "~/.local/bin/hypr-save-session";
     hrestore = "~/.local/bin/hypr-restore-session";
@@ -176,8 +179,8 @@ in {
     shellAliases = {
       ls = "eza -a --icons=auto";
       ll = "eza -1 -l -a --icons=auto --group-directories-first ";
-      nixswmac = "sudo darwin-rebuild switch --flake ~/nixos-config/.#";
-      nixsw = "sudo nixos-rebuild switch --flake ~/nixos-config/.#${omarchyOverride}";
+      nixswmac = "${agentInputsUpdate} && sudo darwin-rebuild switch --flake ~/nixos-config/.#";
+      nixsw = "${agentInputsUpdate} && sudo nixos-rebuild switch --flake ~/nixos-config/.#${omarchyOverride}";
       nixupmac = "pushd ~/nixos-config; nix flake update; nixswmac; popd";
       nixup = "pushd ~/nixos-config; nix flake update; nixsw; popd";
       cd = "z";
@@ -267,8 +270,6 @@ in {
       ll = "eza -1 -l -a --icons=auto --group-directories-first";
       neofetch = "fastfetch";
       mosh = "mosh --ssh=ssh";
-      nixsw = "sudo nixos-rebuild switch --flake ~/nixos-config/.#${omarchyOverride}";
-      nixswmac = "sudo darwin-rebuild switch --flake ~/nixos-config/.#";
     } // hyprSessionAliases;
     extraConfig = lib.mkAfter ''
       # fzf nushell integration, patched for the `str downcase` deprecation.
@@ -282,6 +283,16 @@ in {
       ''}
 
       # Functions that need def instead of alias
+      def nixsw [] {
+        ${agentInputsUpdate}
+        sudo nixos-rebuild switch --flake ~/nixos-config/.#${omarchyOverride}
+      }
+
+      def nixswmac [] {
+        ${agentInputsUpdate}
+        sudo darwin-rebuild switch --flake ~/nixos-config/.#
+      }
+
       def nixup [] {
         cd ~/nixos-config
         nix flake update
