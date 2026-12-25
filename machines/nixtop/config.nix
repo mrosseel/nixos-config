@@ -437,6 +437,7 @@ in
     gsettings-desktop-schemas
     cifs-utils
     sqlite
+    bun          # the Discord plugin of Claude Code runs on it
     (azure-cli.withExtensions [ azure-cli.extensions.ssh ])
     mullvad-browser
     tor-browser
