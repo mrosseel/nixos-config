@@ -11,6 +11,9 @@
   services.pifinder-differ = {
     enable = true;
     domain = "deltas.pifinder.io";
+    # The S3 bucket with the PiFinder data packs (catalog images). With it,
+    # the differ makes a patch for a changed part of a pack.
+    packCacheUrls = [ "https://pifinder-packs.s3.us-west-1.amazonaws.com" ];
     monitoring.prometheus = true;
     monitoring.grafanaDashboard = true;
   };
