@@ -1,2 +1,3 @@
 result
 config/nvim/lazy-lock.json
+__pycache__/
