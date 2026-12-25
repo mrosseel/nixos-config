@@ -16,10 +16,13 @@
     # When two days is too long for one package, pin that package to a newer
     # nixpkgs rev via an overlay, the way overlays/ollama.nix does.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # Temporary: ollama 0.32.12+ only (see overlays/ollama.nix). Pinned to a rev
-    # rather than the master branch to keep the lock stable. Drop this input and
-    # the overlay once nixpkgs-unstable carries 0.32.12 or newer.
+    # Temporary: an old patchelf for anydesk (see overlays/anydesk.nix). Do not
+    # move this rev: a newer patchelf breaks the anydesk binary.
     nixpkgs-master.url = "github:NixOS/nixpkgs/4c1ce41ae6abea5c8895e698356ecb84ff4f5385";
+    # Temporary: ollama 0.40.25 only (see overlays/ollama.nix). Pinned to a rev
+    # rather than the master branch to keep the lock stable. Drop this input and
+    # the overlay once nixpkgs-unstable carries 0.40.25 or newer.
+    nixpkgs-ollama.url = "github:NixOS/nixpkgs/f01bbf08959285e6fa0205e81292089af3cf9987";
     nix-darwin.url = "github:LnL7/nix-darwin";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     home-manager.url = "github:nix-community/home-manager/master";
@@ -152,7 +155,14 @@
 
     # gufo: LLM engine for Strix Halo (gfx1151), on nixtop. See modules/gufo.nix.
     # No `inputs.nixpkgs.follows`: gufo qualifies its own ROCm toolchain pin.
-    gufo.url = "github:gufo-org/gufo";
+    # Pinned to a release, because gufo-muse is validated against this one.
+    gufo.url = "github:gufo-org/gufo/v0.44.0";
+    # gufo extension for Muse Glimmer 1.5. Community code: read the diff before
+    # an update.
+    gufo-muse = {
+      url = "github:franzmoca/muse-glimmer-gufo-extension/v0.6.1";
+      flake = false;
+    };
 
     # sketchybar config
     sketchybar = {
@@ -180,7 +190,7 @@
     overlays = with inputs; [
       claude-code.overlays.default
       (import ./overlays/brave.nix)
-      (import ./overlays/ollama.nix nixpkgs-master)
+      (import ./overlays/ollama.nix nixpkgs-ollama)
       (import ./overlays/azure-cli.nix nixpkgs-stable)
       (import ./overlays/anydesk.nix nixpkgs-master)
     ];
