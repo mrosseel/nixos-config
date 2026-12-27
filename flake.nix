@@ -155,8 +155,8 @@
 
     # gufo: LLM engine for Strix Halo (gfx1151), on nixtop. See modules/gufo.nix.
     # No `inputs.nixpkgs.follows`: gufo qualifies its own ROCm toolchain pin.
-    # Pinned to a release, because gufo-muse is validated against this one.
-    gufo.url = "github:gufo-org/gufo/v0.44.0";
+    # Pinned to a release: test gufo-muse with a new release before an update.
+    gufo.url = "github:gufo-org/gufo/v0.45.0";
     # gufo extension for Muse Glimmer 1.5. Community code: read the diff before
     # an update.
     gufo-muse = {
