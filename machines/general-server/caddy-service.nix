@@ -233,6 +233,23 @@ in
         }
       '';
     };
+    # Interactive map of Chatuchak Market in Bangkok. One static page,
+    # rsync'd from ~/dev/miker.be/chatuchak.miker.be by deploy.sh.
+    virtualHosts."chatuchak.miker.be" = {
+      extraConfig = ''
+        encode gzip
+        root * /var/www/chatuchak.miker.be
+        file_server
+        header {
+          Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+          X-Content-Type-Options "nosniff"
+          X-Frame-Options "DENY"
+          Referrer-Policy "strict-origin-when-cross-origin"
+          Cache-Control "public, max-age=3600, must-revalidate"
+          -Server
+        }
+      '';
+    };
     # Imposter party game, an offline PWA. Static files rsync'd from
     # ~/dev/imposter.miker.be by deploy.sh. The service worker keeps the
     # game cached, so the server only needs to make sure updates arrive.
