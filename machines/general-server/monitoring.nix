@@ -332,6 +332,10 @@ in
 {
   # --- Tailscale for private access to Grafana ---
   services.tailscale.enable = true;
+  # Keep the DNS servers of configuration.nix. After a crash, tailscaled read its
+  # own address from /etc/resolv.conf as the upstream server, and all lookups
+  # failed (2026-12-30). Nothing on this server uses a Tailscale name.
+  services.tailscale.extraSetFlags = [ "--accept-dns=false" ];
   networking.firewall.trustedInterfaces = [ "tailscale0" ];
 
   # --- Prometheus ---
