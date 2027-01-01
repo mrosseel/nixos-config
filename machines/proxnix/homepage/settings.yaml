@@ -11,6 +11,9 @@ layout:
   Infrastructure:
     style: row
     columns: 4
+  Media:
+    style: row
+    columns: 4
   Home Automation:
     style: row
     columns: 3
