@@ -454,6 +454,11 @@ in
     # library -lsqlite3". The sqlite library from nixpkgs fixes the link.
     (inputs.herdr-ui.packages.${pkgs.stdenv.hostPlatform.system}.herdr-gpui.overrideAttrs (old: {
       buildInputs = (old.buildInputs or [ ]) ++ [ sqlite ];
+      # Omarchy has a terminal launcher with the name "Herdr" too.
+      postFixup = (old.postFixup or "") + ''
+        substituteInPlace $out/share/applications/so.pen.herdr-gpui.desktop \
+          --replace-fail "Name=Herdr" "Name=Herdr UI"
+      '';
     }))
     darktable
     gimp

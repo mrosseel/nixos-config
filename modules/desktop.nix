@@ -24,7 +24,6 @@
     })
     # google-drive-ocamlfuse
     vlc
-    spotify
     # veracrypt
     orca-slicer
     bambu-studio
