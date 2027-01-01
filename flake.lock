@@ -1016,11 +1016,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798799532,
-        "narHash": "sha256-K7pAzRmr/37udzEbLFvldPE7PNkaLoq4LRv5Hwz9aA8=",
+        "lastModified": 1798802351,
+        "narHash": "sha256-LR6Hh3o9Pqj1u3q234SY3nuY4Rh3J0kQ1E4tx6qpzWU=",
         "owner": "mrosseel",
         "repo": "nightsky",
-        "rev": "e37bdd5ee7be99e727115804596c83a38913ad3a",
+        "rev": "4b3f57c8360ac163d19d48b4238711212c8fd92b",
         "type": "github"
       },
       "original": {
